@@ -1,0 +1,35 @@
+name: Bot alarm
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+    inputs:
+      test:
+        description: Send a test message to Telegram
+        type: boolean
+        default: true
+permissions:
+  contents: write
+concurrency:
+  group: bot-alarm
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the server
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          TEST: ${{ inputs.test }}
+        run: python3 alarm/watch.py
+      - name: Remember what was sent
+        run: |
+          git add -A alarm/state.json 2>/dev/null || exit 0
+          git diff --cached --quiet && exit 0
+          git config user.name "bot-alarm"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "alarm state"
+          for i in 1 2 3; do git pull -q --rebase && git push -q && exit 0; sleep 3; done
+          exit 1
